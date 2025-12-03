@@ -1,0 +1,37 @@
+name: GitHub VPS
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Cập nhật hệ thống
+        run: sudo apt update -y
+
+      - name: Cài SSH Server
+        run: |
+          sudo apt install -y openssh-server
+          sudo systemctl enable ssh
+          sudo systemctl start ssh
+          sudo sed -i 's/^#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          echo 'root:123456' | sudo chpasswd
+          sudo service ssh restart
+
+      - name: Cài ngrok
+        run: |
+          sudo apt install -y curl
+          curl -s https://ngrok-agent.s3.amazonaws.com/ngrok.asc \
+          | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc >/dev/null
+          echo "deb https://ngrok-agent.s3.amazonaws.com buster main" \
+          | sudo tee /etc/apt/sources.list.d/ngrok.list
+          sudo apt update && sudo apt install ngrok -y
+          ngrok config add-authtoken ${{ secrets.NGROK_TOKEN }}
+
+      - name: Mở cổng SSH bằng ngrok
+        run: |
+          nohup ngrok tcp 22 --log stdout > ngrok.log &
+          sleep 10
+          echo "====== NGROK LOG ======"
+          cat ngrok.log
